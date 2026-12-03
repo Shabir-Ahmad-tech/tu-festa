@@ -11,6 +11,7 @@ import llm
 ROOT = Path(__file__).resolve().parent
 ASSETS = {"": "index.html", "app.js": "app.js", "style.css": "style.css", "phishing-feed.json": "phishing-feed.json"}
 ASSETS.update({"join": "join.html", "join.js": "join.js", "qrcode.js": "qrcode.js"})
+ASSETS.update({"game": "game.html", "game.js": "game.js"})
 ROUTES = ("checks/url", "checks/message", "assistant")
 LIMIT = 20000
 HEADERS = {
