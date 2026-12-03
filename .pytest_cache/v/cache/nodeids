@@ -1,0 +1,3 @@
+[
+  "test_llm.py::Validation::test_groq_defaults_to_current_supported_model"
+]
