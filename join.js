@@ -1,12 +1,16 @@
 "use strict";
 const localOnly = ["localhost", "[::1]"].includes(location.hostname) || location.hostname.startsWith("127.");
 const tip = document.querySelector("#tip");
+const tipKo = document.querySelector("#tip-ko");
 if (localOnly) {
-  tip.textContent = "This session runs on the booth laptop. Open CYBERGUARD below to start here. 이 세션은 행사장 노트북에서 실행됩니다. 아래 링크로 시작하세요.";
+  tip.textContent = "Use the button below to start on this device.";
+  tipKo.textContent = "이 기기에서 시작하려면 아래 버튼을 눌러 주세요.";
 } else {
   tip.textContent = location.protocol === "https:"
-    ? "Scan to open the app. QR 코드를 스캔하세요."
-    : "Join the booth Wi-Fi, then scan. 행사장 Wi-Fi 연결 후 스캔하세요.";
+    ? "Scan with your phone camera."
+    : "Connect to the booth Wi-Fi, then scan with your phone camera.";
+  tipKo.textContent = location.protocol === "https:"
+    ? "휴대폰 카메라로 QR 코드를 스캔해 주세요."
+    : "부스 Wi-Fi에 연결한 뒤 휴대폰 카메라로 QR 코드를 스캔해 주세요.";
   new QRCode(document.querySelector("#qr"), {text: location.origin + "/", width: 224, height: 224});
-  document.querySelector("#target").textContent = location.origin;
 }
