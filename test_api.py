@@ -36,7 +36,7 @@ class ApiTests(unittest.TestCase):
         return json.loads(raw)
 
     def test_frontend_and_health(self):
-        for path in ("/", "/app.js", "/style.css", "/join", "/join.js", "/qrcode.js", "/api/v1/health"):
+        for path in ("/", "/app.js", "/simulator.js", "/style.css", "/join", "/join.js", "/qrcode.js", "/api/v1/health"):
             self.assertEqual(self.request(path)[0], 200)
         self.assertEqual(self.request("/engine.py")[0], 404)
         status, raw = self.request("/api/v1/health")

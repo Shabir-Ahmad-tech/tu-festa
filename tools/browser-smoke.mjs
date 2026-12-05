@@ -25,11 +25,13 @@ function send(method,params={}){return new Promise((resolve,reject)=>{const id=+
 async function route({requestId,request}){
   const url=new URL(request.url); const fail=()=>send('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'});
   if(![origin,alias].includes(url.origin)){blocked.push(request.url);return fail();}
+  if(url.pathname==='/favicon.ico')return send('Fetch.fulfillRequest',{requestId,responseCode:204,responseHeaders:[],body:''});
   if(url.pathname.startsWith('/api/')){
     let data={ai:false,provider:null,link_scan:false};
     if(request.method==='POST'){
       const body=JSON.parse(request.postData);posts.push({route:url.pathname,body});
-      data=url.pathname.endsWith('/assistant')?{answer:'Offline smoke reply',analysis:{mode:'offline'}}:{level:'caution',score:42,summary:'Smoke fixture result',indicators:[],actions:['Check with the booth.'],limitation:'Local test fixture.',analysis:{mode:'offline'}};
+      const analysis={mode:body.online?'ai':'offline'};
+      data=url.pathname.endsWith('/assistant')?{answer:'Offline smoke reply',analysis}:{level:'caution',score:42,summary:'Smoke fixture result',indicators:[],actions:['Check with the booth.'],limitation:'Local test fixture.',analysis};
     }
     return send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(data)).toString('base64')});
   }
@@ -43,12 +45,67 @@ async function tap(expr){const p=await js(`(()=>{const el=${expr};if(!el)return 
 const sel=s=>`document.querySelector(${JSON.stringify(s)})`;
 const click=s=>tap(sel(s));
 async function type(selector,text){await click(selector);await send('Input.insertText',{text});}
+async function tab(){await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});}
 const overflow=()=>js('document.documentElement.scrollWidth>innerWidth');
+async function simulatorExercises(tag){
+  await click('#nav .mode:nth-child(4)');
+  await wait(()=>js('document.querySelectorAll(".scenario-option").length===12'),'twelve simulator scenarios');
+  const postsBefore=posts.length;
+  await click('.scenario-option:nth-child(1)');
+  await click('#language');assert.equal(await js('document.documentElement.lang'),'ko');
+  assert.match(await js('document.querySelector(".decision-prompt").textContent'),/답장하기 전에/);
+  await click('#language');assert.equal(await js('document.documentElement.lang'),'en');
+  assert.match(await js('document.querySelector(".decision-prompt").textContent'),/before responding/);
+  assert.match(await js('document.querySelector(".decision-choices button:nth-child(3)").textContent'),/\+2 points/,'choice scores are visible before selection');
+  const duplicate=await js(`(()=>{const stale=document.querySelectorAll('.decision-choices button')[2];stale.click();stale.click();return document.querySelector('.simulator-score').textContent;})()`);
+  assert.match(duplicate,/\+2/,'repeated event must score only once');
+  assert.match(await js('document.querySelector(".score-rationale").textContent'),/Strongly protective/,'decision feedback explains the score');
+  assert.match(await js('document.querySelector(".message-bubble:last-child .message-copy").textContent'),/official tracking page/);
+  await click('.simulator-continue');
+  await click('.decision-choices button:nth-child(4)');
+  await wait(()=>js('!!document.querySelector(".report-score")'),'simulator report');
+  assert.match(await js('document.querySelector(".report-score").textContent'),/\+4/);
+  assert.equal(posts.length,postsBefore,'simulator must not make API requests');
+  assert(!await overflow(),tag+' simulator report overflow');
+
+  await click('.simulator-report .primary');
+  assert.match(await js('document.querySelector(".simulator-score").textContent'),/0/,'replay resets score');
+  await click('#nav .mode:nth-child(1)');
+  await click('#nav .mode:nth-child(4)');
+  await wait(()=>js('!!document.querySelector(".scenario-option")'),'tool navigation clears simulator');
+  for(let index=0;index<12;index++){
+    await click(`.scenario-option:nth-child(${index+1})`);
+    await wait(()=>js('document.querySelectorAll(".decision-choices button").length===4'),'scenario decision buttons');
+    await click('.decision-choices button:nth-child(3)');
+    await click('.simulator-continue');
+    await click('.decision-choices button:nth-child(4)');
+    await wait(()=>js('!!document.querySelector(".report-score")'),'scenario completion '+index);
+    const expectedScores=[4,3,3,4,4,4,4,3,4,4,3,4];
+    assert.match(await js('document.querySelector(".report-score").textContent'),new RegExp('Final score: \\+'+expectedScores[index]),'scenario score '+index);
+    assert(!await overflow(),tag+' scenario '+index+' overflow');
+    if(index<11)await click('.simulator-back');
+  }
+  assert.equal(posts.length,postsBefore,'offline scenarios must not make API requests');
+  await click('.simulator-back');
+  await click('.scenario-option:nth-child(2)');
+  await click('#language');assert.equal(await js('document.documentElement.lang'),'ko');
+  await click('.decision-choices button:nth-child(1)');
+  await click('#reset');
+  assert.equal(await js('document.documentElement.lang'),'en','New session restores English');
+  assert.equal(await js('document.querySelector("#nav .mode[aria-pressed=true]").textContent.includes("Message check")'),true);
+  assert.equal(await js('document.querySelector("#entry").value'),'');
+  await click('#nav .mode:nth-child(4)');
+  await wait(()=>js('!!document.querySelector(".scenario-option")'),'New session clears simulator state');
+  assert(!await overflow(),tag+' simulator selection overflow');
+}
 async function run(width,height,mobile){
   const tag=mobile?'phone':'desktop';
   await send('Emulation.setDeviceMetricsOverride',{width,height,mobile,deviceScaleFactor:1});
   await nav(origin+'/');await shot(tag+'-home');assert(!await overflow(),tag+' horizontal overflow');
-  await wait(()=>js('document.querySelectorAll("#nav button").length===3'),'three safety tools');
+  await wait(()=>js('document.querySelectorAll("#nav button").length===4'),'four safety tools');
+  await js('document.querySelector("#reset").focus()');await tab();
+  assert.equal(await js('document.activeElement===document.querySelector("#nav button")'),true,'keyboard reaches the safety navigation');
+  assert.equal(await js('document.activeElement.matches(":focus-visible")'),true,'keyboard focus is visible');
   await click('#language');assert.equal(await js('document.documentElement.lang'),'ko');await js('window.scrollTo(0,0)');await shot(tag+'-ko');await click('#language');assert.equal(await js('document.documentElement.lang'),'en');
   for(const [label,entry,endpoint] of [['Message check','Made-up booth reminder','checks/message'],['Link check','https://example.invalid/','checks/url'],['Ask for help','Synthetic booth question','assistant']]){
     await js(`Array.from(document.querySelectorAll('#nav button')).find(b=>b.textContent.includes(${JSON.stringify(label)})).click()`);
@@ -62,15 +119,17 @@ async function run(width,height,mobile){
       assert.equal(sent.route,'/api/v1/'+endpoint);
       assert.equal(sent.body.online,online);
       assert.equal(sent.body.text,entry);
-      await wait(()=>js('document.querySelector("#result").innerText.match(/Smoke fixture result|Offline smoke reply/i)!==null'),'mock result');
+      try{
+        await wait(()=>js('document.querySelector("#result").innerText.match(/Smoke fixture result|Offline smoke reply/i)!==null'),tag+' '+label+' '+(online?'online':'offline')+' mock result');
+      }catch(error){
+        const state=await js('({result:document.querySelector("#result").innerText,error:document.querySelector(".error")?.innerText,busy:document.querySelector("#result").getAttribute("aria-busy")})');
+        throw Error(error.message+'; browser state='+JSON.stringify(state));
+      }
       assert(!await overflow(),tag+' result overflow');
     }
   }
   await click('#reset');assert.equal(await js('document.querySelector("#entry").value'),'');
-  await nav(origin+'/?kiosk');await type('#entry','Synthetic visitor');
-  await send('Emulation.setVirtualTimePolicy',{policy:'advance',budget:121000});
-  await wait(()=>js('document.querySelector("#entry").value===""'),'kiosk idle clear');
-  await send('Emulation.setVirtualTimePolicy',{policy:'advance'});
+  await simulatorExercises(tag);
   await nav(origin+'/join');assert.match(await js('document.body.innerText'),/booth laptop/i);assert(!await overflow());await shot(tag+'-join-local');
   await nav(alias+'/join');await wait(()=>js('!!document.querySelector("#qr canvas,#qr img,#qr table,#qr svg")'),'QR rendering on loopback alias');assert(!await overflow());await shot(tag+'-join-qr');
   console.log(tag+' interactions passed');
@@ -82,5 +141,14 @@ try{
   console.log('Browser:',(await send('Browser.getVersion')).product,'Screenshots:',out);
   await send('Page.enable');await send('Runtime.enable');await send('Fetch.enable',{patterns:[{urlPattern:'*'}]});
   for(const [w,h,m] of [[1280,900,false],[390,844,true]]){try{await run(w,h,m);}catch(e){console.error(m?'phone:':'desktop:',e.message);process.exitCode=1;}}
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,mobile:false,deviceScaleFactor:1});
+  await nav(origin+'/?kiosk');
+  await click('#nav .mode:nth-child(4)');
+  await click('.scenario-option:nth-child(1)');
+  await click('.decision-choices button:nth-child(3)');
+  await click('.simulator-continue');
+  await send('Emulation.setVirtualTimePolicy',{policy:'advance',budget:121000});
+  await wait(()=>js('document.querySelector("#entry") && document.querySelector("#entry").value==="" && document.documentElement.lang==="en" && document.querySelector("#nav .mode[aria-pressed=true]").textContent.includes("Message check")'),'kiosk simulator idle clear');
+  console.log('Kiosk simulator reset passed');
   assert.equal(blocked.length,0,'Unexpected requests: '+blocked.join(', '));assert.equal(errors.length,0,'Browser errors: '+errors.join('\n'));
 }finally{if(ws){try{await send('Browser.close');}catch{}ws.close();}if(browser.exitCode===null){await Promise.race([exited,delay(2000)]);if(browser.exitCode===null)browser.kill();}await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:100});}

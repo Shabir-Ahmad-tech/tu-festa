@@ -76,11 +76,87 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:10px;mi
 .join-panel{max-width:580px;margin:30px auto;text-align:center}
 .join-panel #qr{display:grid;place-items:center;margin:16px auto}
 .join-panel a{color:var(--mint)}
+.simulator{display:grid;gap:17px}
+.simulator-note{justify-self:start;padding:6px 10px;border:1px solid #31566a;border-radius:999px;background:#0d2435;color:#c8e8f4;font-size:.8rem;font-weight:650}
+.simulator-title{font-size:clamp(1.35rem,3vw,1.8rem);letter-spacing:-.025em}
+.simulator-intro{max-width:54ch;color:var(--muted)}
+.score-rules{padding:14px 15px;border:1px solid #36556b;border-radius:12px;background:#0c1b2b}
+.score-rules h3{margin-bottom:6px;font-size:1rem}
+.score-rules p,.score-rules-inline{color:#c3d6e6;font-size:.88rem}
+.scenario-list{display:grid}
+.scenario-option{position:relative;display:grid;grid-template-columns:minmax(115px,.45fr) minmax(0,1fr) 16px;align-items:center;gap:4px 12px;width:100%;min-height:58px;padding:10px 8px;text-align:left;border:0;border-bottom:1px solid #2a4056;background:transparent}
+.scenario-option:hover{background:#12283a}
+.scenario-option:focus-visible{position:relative;z-index:1}
+.scenario-category{grid-column:1;grid-row:1;color:#9edfdc;font-size:.78rem;font-weight:700}
+.scenario-name{grid-column:2;grid-row:1;color:var(--ink);font-weight:700}
+.scenario-range{grid-column:1 / 3;grid-row:2;color:#b8cbd8;font-size:.78rem;font-variant-numeric:tabular-nums}
+.scenario-option::after{grid-column:3;grid-row:1 / 3;content:"";width:8px;height:8px;border-top:2px solid #73d9d3;border-right:2px solid #73d9d3;transform:rotate(45deg);justify-self:center}
+.simulator-header{display:grid;grid-template-columns:1fr;gap:8px}
+.score-rules-inline{max-width:70ch}
+.simulator-tracker{display:grid;grid-template-columns:auto minmax(50px,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #2a4056;border-bottom:1px solid #2a4056;font-size:.85rem}
+.simulator-step,.simulator-score{font-variant-numeric:tabular-nums;font-weight:700}
+.simulator-score{color:var(--mint)}
+.simulator-tracker progress{display:block;width:100%;height:8px;accent-color:var(--mint)}
+.conversation{display:grid;gap:10px}
+.conversation-title{font-size:1rem}
+.transcript{display:grid;gap:12px;padding:16px;border:1px solid #2a4056;border-radius:14px;background:#091828}
+.message-bubble{width:fit-content;max-width:88%;padding:11px 13px;border:1px solid #344d64;border-radius:13px 13px 13px 4px;background:#12273a}
+.message-bubble.own{justify-self:end;border-color:#377467;border-radius:13px 13px 4px 13px;background:#12343a}
+.message-sender{margin-bottom:4px;color:#a6e5dc;font-size:.75rem;font-weight:750;letter-spacing:.025em}
+.message-copy{color:#f1f7ff;overflow-wrap:anywhere}
+.message-bubble:last-child{animation:sim-message-in .18s ease-out both}
+.decision-feedback{display:grid;gap:10px;padding:14px;border:1px solid #315a58;border-radius:13px;background:#0d252c}
+.feedback-title{color:#a6f0dc;font-size:1.04rem}
+.feedback-item{display:grid;gap:7px;padding-top:10px;border-top:1px solid #31504f}
+.feedback-item h4{font-size:.92rem}
+.feedback-item p,.clue-list{font-size:.9rem}
+.feedback-item .score-rationale{color:#c7f1e2;font-weight:650}
+.clue-label{color:#a6e5dc;font-weight:700}
+.clue-list{margin:0;padding-inline-start:1.25rem;color:#c9dbe7}
+.clue-list li+li{margin-top:4px}
+.clue-list li::marker{color:var(--mint)}
+.decision-prompt{margin-top:2px;font-size:1.13rem;line-height:1.35}
+.decision-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.simulator-choice{min-height:54px;padding:10px 12px;border:1px solid #3c566d;border-radius:10px;background:#14283a;color:var(--ink);font-weight:750;text-align:left;transition:background-color .16s ease,border-color .16s ease,transform .16s ease}
+.simulator-choice:hover{border-color:#70cfc9;background:#19364a;transform:translateY(-1px)}
+.simulator-choice.choice-trust{border-color:#8b6958}
+.simulator-choice.choice-ignore{border-color:#526276}
+.simulator-choice.choice-investigate{border-color:#3e887d}
+.simulator-choice.choice-report{border-color:#477ba1}
+.simulator-choice.choice-trust:hover{background:#30271f}
+.simulator-choice.choice-ignore:hover{background:#1b2b3b}
+.simulator-choice.choice-investigate:hover{background:#123a38}
+.simulator-choice.choice-report:hover{background:#173449}
+.simulator-continue{justify-self:start;width:auto;min-width:190px}
+.simulator-report{display:grid;gap:10px;padding:16px;border:1px solid #397166;border-radius:14px;background:#103039}
+.report-title{font-size:1.15rem}
+.report-score{color:#a8ffe2;font-size:1.1rem;font-weight:800;font-variant-numeric:tabular-nums}
+.achievement-list{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}
+.achievement-list li{padding:6px 10px;border:1px solid #397166;border-radius:999px;color:#d4fff0;font-size:.82rem;font-weight:700}
+.report-takeaway{color:#d2e9e9}
+.simulator-report .primary{margin-top:3px}
+.simulator-report .simulator-back{width:100%}
+@keyframes sim-message-in{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:660px){
   .wrap{width:calc(100% - 28px)}
   .mast{min-height:60px}.brand{font-size:.82rem;gap:7px}
   .brand-mark{width:28px;height:28px}.mast-actions{gap:5px}
   .mast-actions button{font-size:.78rem;padding-inline:7px}
   .intro{margin:26px 0 18px}.panel{padding:16px}
-  .mode{font-size:.8rem}.findings{scroll-margin-top:10px}
+  #nav{flex-wrap:wrap}
+  .mode{flex:1 1 43%;font-size:.8rem;min-height:46px}.findings{scroll-margin-top:10px}
+  .scenario-option{grid-template-columns:minmax(0,1fr) 16px;gap:4px 10px;padding-block:12px}
+  .scenario-category,.scenario-name{grid-column:1}
+  .scenario-category{grid-row:1}
+  .scenario-name{grid-row:2}
+  .scenario-range{grid-column:1;grid-row:3}
+  .scenario-option::after{grid-column:2;grid-row:1 / span 3}
+  .simulator-tracker{grid-template-columns:1fr auto;gap:7px}
+  .simulator-tracker progress{grid-column:1 / -1;grid-row:2}
+  .decision-choices{grid-template-columns:1fr}
+  .simulator-choice{min-height:50px}
+  .message-bubble{max-width:100%}
+  .simulator-continue{width:100%}
+  .simulator-report button{min-height:48px}
 }
+@media(prefers-reduced-motion:reduce){.message-bubble:last-child,.simulator-choice{animation:none;transition:none}}
