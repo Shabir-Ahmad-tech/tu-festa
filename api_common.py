@@ -9,7 +9,8 @@ from engine import process, FETCH
 import llm
 
 ROOT = Path(__file__).resolve().parent
-ASSETS = {"": "index.html", "app.js": "app.js", "style.css": "style.css", "phishing-feed.json": "phishing-feed.json"}
+ASSETS = {"": "index.html", "app.js": "app.js", "simulator.js": "simulator.js",
+          "style.css": "style.css", "phishing-feed.json": "phishing-feed.json"}
 ASSETS.update({"join": "join.html", "join.js": "join.js", "qrcode.js": "qrcode.js"})
 ROUTES = ("checks/url", "checks/message", "assistant")
 LIMIT = 20000

@@ -1,6 +1,6 @@
 # CYBERGUARD
 
-An English and Korean booth app with three tools: Message check, Link check, and Ask for help. The findings show what to do next, what the scanner observed, and whether an AI model responded.
+An English and Korean booth app with four tools: Message check, Link check, Ask for help, and the offline Scam Simulator. The findings show what to do next, what the scanner observed, and whether an AI model responded.
 
 ## Run the booth app on Windows
 
@@ -13,7 +13,20 @@ Double-click **Start CYBERGUARD.cmd**. The launcher opens http://127.0.0.1:8765/
 - The link checker parses the actual host, tests address characteristics, and compares the exact normalized host with a bundled Polkadot community phishing snapshot. The snapshot contains 54,047 unique entries after normalization. Coverage is strongest for cryptocurrency-related scams. An unlisted host may still be unsafe.
 - `python reputation.py` refreshes the snapshot from the fixed upstream address on an internet-connected machine. The app loads the replacement on restart. Visitor submissions are never sent to the feed provider. Source data is distributed under Apache 2.0, originally from the [Polkadot phishing repository](https://github.com/polkadot-js/phishing), blob `8fcd618cd1d515dbf4c0d563f106478e5d2fd915`. The bundled JSON was compacted. See LICENSE-polkadot.txt. The QR renderer is [QRCode.js](https://github.com/davidshimjs/qrcodejs) under LICENSE-qrcodejs.txt.
 - Ask for help offers recovery steps for different situations, including a clicked link, an exposed password, and money already sent. Visitors can open it from a check to ask about that result.
+- Scam Simulator contains twelve fictional English and Korean conversations. Each scenario has two branching decisions with immediate explanations, warning-sign recognition, bounded scoring, achievements, a performance report, and replay. Choices stay in the current browser session; the simulator does not collect free-form text, open links, or send scenario data to the backend. **New session** and the kiosk idle reset clear its state.
 - The static reader does bounded GET requests, checks every redirect against public DNS, pins the connection to the checked address, and verifies TLS. It parses the response as data. It runs without a browser, cookies, page scripts, or form submissions. An address without readable content is shown as unverified.
+
+## Verification
+
+Run the automated suites from PowerShell in this folder:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -v
+node --test
+```
+
+The Node test runner discovers `simulator.test.js`; a valid run reports six simulator tests, not zero. To run the desktop, phone, and kiosk browser smoke checks, start `.\.venv\Scripts\python.exe server.py` in one terminal and run `node tools/browser-smoke.mjs 8765` in another. Node 22+ and an installed Chromium-family browser are required; set `CHROME_PATH` if the browser is not found automatically. The browser checks intercept API requests and fail on unexpected external requests or console errors.
 
 ## AI and rendered page setup
 

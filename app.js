@@ -2,11 +2,14 @@
 
 const $ = id => document.getElementById(id);
 let lang = "en", mode = 0, active = null, idle, previous = "";
+let simulatorSession = null;
+const simulatorModel = window.CYBERGUARD_SIMULATOR;
+const simulatorMode = 3;
 const drafts = ["", "", ""];
 let settings = {ai:false, provider:null, link_scan:true, remote_rendering:false};
 const kiosk = new URLSearchParams(location.search).has("kiosk");
 const t = (en, ko) => lang === "ko" ? ko : en;
-const local = pair => t(...pair);
+const local = pair => Array.isArray(pair) ? t(...pair) : t(pair.en, pair.ko);
 const modes = [
   {name:["Message check","메시지 검사"], icon:"✉", route:"checks/message",
     label:["Paste a message","메시지 붙여넣기"], hint:["Paste a text, email, or DM here…","문자, 이메일, DM을 붙여넣으세요…"],
@@ -26,7 +29,8 @@ const modes = [
       [["I clicked a link","링크를 눌렀어요"],["I clicked the link in a suspicious message. What should I do now?","의심스러운 메시지의 링크를 눌렀어요. 어떻게 해야 하나요?"]],
       [["I entered a password","비밀번호를 입력했어요"],["I entered my password on a page from a suspicious message. What do I do first?","의심스러운 메시지의 페이지에 비밀번호를 입력했어요. 무엇부터 해야 하나요?"]],
       [["I sent money","송금했어요"],["I sent money after receiving a suspicious message. What should I do now?","의심스러운 메시지를 받고 송금했어요. 어떻게 해야 하나요?"]]
-    ]}
+    ]},
+  {name:["Scam simulator","사기 시뮬레이터"], icon:"", route:null}
 ];
 const verdicts = {
   high:["High risk","고위험"], suspicious:["Suspicious","의심스러움"], caution:["Verify first","먼저 확인하세요"],
@@ -73,6 +77,7 @@ function cancel() {
 function choose(index, focus = false) {
   if ($("entry")) drafts[mode] = $("entry").value;
   cancel();
+  if (mode !== index && (mode === simulatorMode || index === simulatorMode)) simulatorSession = null;
   mode = index;
   render();
   if (focus) $("nav").children[mode].focus();
@@ -80,6 +85,7 @@ function choose(index, focus = false) {
 
 function newSession() {
   previous = "";
+  simulatorSession = null;
   lang = "en";
   if ($("entry")) $("entry").value = "";
   drafts.fill("");
@@ -104,12 +110,15 @@ function consentText() {
 function render() {
   const item = modes[mode];
   document.documentElement.lang = lang;
-  $("heading").textContent = t("Does this look like a scam?", "이거 사기일까요?");
+  $("heading").textContent = mode === simulatorMode
+    ? t("Practice the pause. Protect the next move.", "잠시 멈추고, 다음 행동을 지키세요.")
+    : t("Does this look like a scam?", "이거 사기일까요?");
   $("language").textContent = t("한국어", "English");
   $("language").lang = t("ko", "en");
   $("reset").textContent = t("New session", "새 세션");
   $("nav").setAttribute("aria-label", t("Safety tools","안전 도구"));
-  $("findings-title").textContent = mode === 2 ? t("Your next steps","대처 방법") : t("Findings","검사 결과");
+  $("findings-title").textContent = mode === 2 ? t("Your next steps","대처 방법")
+    : mode === simulatorMode ? t("Decision feedback","선택 피드백") : t("Findings","검사 결과");
   $("title").textContent = local(item.name);
   $("nav").replaceChildren();
   modes.forEach((value, i) => {
@@ -120,6 +129,12 @@ function render() {
     control.setAttribute("aria-controls", "panel");
   });
   $("content").replaceChildren();
+  if (mode === simulatorMode) {
+    showEmpty();
+    renderSimulator();
+    return;
+  }
+  $("sim-announcement").textContent = "";
   const form = el("form", $("content"));
   el("label", form, local(item.label), "field-label").htmlFor = "entry";
   const input = el(mode === 1 ? "input" : "textarea", form);
@@ -173,6 +188,236 @@ function render() {
   });
   $("announcement").textContent = "";
   showEmpty();
+}
+
+function actionLabel(action) {
+  const labels = {
+    trust:["Trust the sender","발신자를 믿고 진행"],
+    ignore:["Ignore for now","일단 무시"],
+    investigate:["Investigate independently","별도로 확인"],
+    report:["Report safely","안전하게 신고"]
+  };
+  return local(labels[action]);
+}
+
+function formatSimulatorScore(score) {
+  return score > 0 ? "+" + score : String(score);
+}
+
+function simulatorScoreRationale(points) {
+  const explanations = {
+    2:["Strongly protective: this meaningfully reduces exposure, verifies independently, or reports safely.","위험을 크게 낮춘 대응입니다. 노출을 줄이거나 별도로 확인하고 안전하게 신고했습니다."],
+    1:["Safer than complying, though it is not the strongest available protection in this situation.","요청에 따르는 것보다 안전하지만, 이 상황에서 가장 강력한 보호 조치까지는 아닙니다."],
+    0:["No safety-score change: this avoids immediate exposure but leaves the claim unverified.","안전 점수의 변화는 없습니다. 당장의 노출은 피했지만 요청의 진위는 확인하지 않았습니다."],
+    "-1":["Some risk remains: this did not fully verify the request or stop further exposure.","위험이 일부 남아 있습니다. 요청을 충분히 확인하거나 추가 노출을 막지는 못했습니다."],
+    "-2":["High risk: this accepts an unverified claim or increases exposure to it.","확인되지 않은 주장을 믿거나 그 요청에 더 노출되어 위험이 큽니다."]
+  };
+  return local(explanations[points]);
+}
+
+function renderSimulator(focusId, announcement) {
+  $("content").replaceChildren();
+  const host = el("div", $("content"), undefined, "simulator");
+  const rulesText = t(
+    "Scoring is contextual: each option shows its points, based on how that choice affects safety. Each conversation shows its possible final score range.",
+    "점수는 상황별로 달라집니다. 각 선택지에 표시된 점수는 그 선택이 안전에 미치는 영향을 반영합니다. 대화마다 가능한 최종 점수 범위가 표시됩니다."
+  );
+  const promise = t(
+    "Fictional conversations only. Your choices stay in this session and are never sent to a service.",
+    "모두 허구의 대화입니다. 선택은 현재 세션에만 유지되며 외부 서비스로 전송되지 않습니다."
+  );
+  el("p", host, promise, "simulator-note");
+
+  if (!simulatorSession) {
+    const title = el("h2", host, t("Choose a conversation", "대화를 선택하세요"), "simulator-title");
+    title.id = "simulator-title";
+    title.tabIndex = -1;
+    el("p", host, t("Read the message, choose a response, and see what happens next.", "메시지를 읽고 대응을 선택한 뒤 다음 상황을 확인하세요."), "simulator-intro");
+    const rules = el("section", host, undefined, "score-rules");
+    el("h3", rules, t("How scoring works", "점수 산정 방식"));
+    el("p", rules, rulesText);
+    const list = el("div", host, undefined, "scenario-list");
+    simulatorModel.scenarios.forEach(scenario => {
+      const metadata = simulatorModel.getScenarioMetadata(scenario.id);
+      const decisionRange = metadata.decisionBounds;
+      const scoreRange = metadata.scoreBounds;
+      const decisionCount = decisionRange.min === decisionRange.max
+        ? String(decisionRange.max)
+        : decisionRange.min + "–" + decisionRange.max;
+      const option = button(list, undefined, () => {
+        simulatorSession = simulatorModel.createSession(scenario.id);
+        renderSimulator("sim-conversation-title", t("Scenario selected. First decision ready.", "상황을 선택했습니다. 첫 번째 선택을 진행하세요."));
+      }, "scenario-option");
+      el("span", option, local(scenario.category), "scenario-category");
+      el("span", option, local(scenario.title), "scenario-name");
+      el("span", option, local([
+        "Score " + formatSimulatorScore(scoreRange.min) + " to " + formatSimulatorScore(scoreRange.max) + " · " + decisionCount + " decisions",
+        "점수 " + formatSimulatorScore(scoreRange.min) + "~" + formatSimulatorScore(scoreRange.max) + " · " + decisionCount + "회 선택"
+      ]), "scenario-range");
+    });
+    $("sim-announcement").textContent = announcement || t("Scenario selection ready.", "상황 선택 화면입니다.");
+    if (focusId) $(focusId).focus();
+    return;
+  }
+
+  const scenario = simulatorModel.getScenario(simulatorSession.scenarioId);
+  const current = scenario.nodes[simulatorSession.nodeId];
+  const metadata = simulatorModel.getScenarioMetadata(simulatorSession.scenarioId);
+  const remaining = metadata.nodes[simulatorSession.nodeId];
+  const header = el("div", host, undefined, "simulator-header");
+  el("span", header, local(scenario.category), "scenario-category");
+  const title = el("h2", header, local(scenario.title), "simulator-title");
+  title.id = "simulator-title";
+  title.tabIndex = -1;
+  el("p", header, rulesText, "score-rules-inline");
+
+  const tracker = el("div", host, undefined, "simulator-tracker");
+  const completed = simulatorSession.decisions.length;
+  const totalMin = completed + remaining.minDecisions;
+  const totalMax = completed + remaining.maxDecisions;
+  const step = simulatorSession.status === "complete"
+    ? local([`Scenario complete · ${completed} decisions`, `상황 완료 · ${completed}회 선택`])
+    : totalMin === totalMax
+      ? local([`Decision ${completed + 1} of ${totalMax}`, `선택 ${completed + 1} / ${totalMax}`])
+      : local([
+        `Decision ${completed + 1} · ${totalMin}–${totalMax} total decisions`,
+        `선택 ${completed + 1} · 총 ${totalMin}~${totalMax}회 선택`
+      ]);
+  el("span", tracker, step, "simulator-step");
+  const progress = el("progress", tracker);
+  progress.max = Math.max(totalMax, 1);
+  progress.value = completed;
+  progress.setAttribute("aria-label", t("Scenario decision progress", "상황 선택 진행률"));
+  progress.setAttribute("aria-valuetext", step);
+  const possibleMin = simulatorSession.score + remaining.minScore;
+  const possibleMax = simulatorSession.score + remaining.maxScore;
+  el("span", tracker, local([
+    "Score " + formatSimulatorScore(simulatorSession.score) + " · possible final total " +
+      formatSimulatorScore(possibleMin) + " to " + formatSimulatorScore(possibleMax),
+    "점수 " + formatSimulatorScore(simulatorSession.score) + " · 예상 최종 합계 " +
+      formatSimulatorScore(possibleMin) + "~" + formatSimulatorScore(possibleMax)
+  ]), "simulator-score");
+
+  const conversation = el("section", host, undefined, "conversation");
+  const conversationTitle = el("h3", conversation, t("Conversation", "대화"), "conversation-title");
+  conversationTitle.id = "sim-conversation-title";
+  conversationTitle.tabIndex = -1;
+  const transcript = el("div", conversation, undefined, "transcript");
+  transcript.setAttribute("aria-label", t("Fictional conversation", "허구의 대화"));
+  simulatorSession.history.forEach(message => {
+    const own = message.sender.en === "Your choice";
+    const bubble = el("article", transcript, undefined, own ? "message-bubble own" : "message-bubble");
+    el("p", bubble, local(message.sender), "message-sender");
+    el("p", bubble, local(message.text), "message-copy");
+  });
+
+  if (simulatorSession.decisions.length) {
+    const feedback = el("section", host, undefined, "decision-feedback");
+    const feedbackTitle = el("h3", feedback, t("What your choice changed", "선택으로 달라진 점"), "feedback-title");
+    feedbackTitle.id = "sim-feedback-title";
+    feedbackTitle.tabIndex = -1;
+    simulatorSession.decisions.forEach((decision, index) => {
+      const review = el("article", feedback, undefined, "feedback-item");
+      const points = formatSimulatorScore(decision.points);
+      el("h4", review, t("Decision ", "선택 ") + (index + 1) + " · " + actionLabel(decision.actionId) + " · " + points);
+      el("p", review, local(decision.feedback));
+      el("p", review, simulatorScoreRationale(decision.points), "score-rationale");
+      el("p", review, t("Warning signs", "주의 신호"), "clue-label");
+      const clues = el("ul", review, undefined, "clue-list");
+      decision.clues.forEach(clue => el("li", clues, local(clue)));
+    });
+  }
+
+  if (current.type === "decision") {
+    const prompt = el("h3", host, local(current.prompt), "decision-prompt");
+    prompt.id = "sim-prompt";
+    prompt.tabIndex = -1;
+    const choices = el("div", host, undefined, "decision-choices");
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-labelledby", "sim-prompt");
+    choices.setAttribute("aria-describedby", "sim-score-rule");
+    const inlineRule = el("p", host, rulesText, "sr-only");
+    inlineRule.id = "sim-score-rule";
+    const renderedSession = simulatorSession;
+    const renderedNodeId = simulatorSession.nodeId;
+    simulatorModel.actions.forEach(action => {
+      const points = current.choices[action].points;
+      const scoreLabel = points > 0 ? "+" + points : String(points);
+      const label = actionLabel(action) + " · " + scoreLabel + t(" points", "점");
+      const control = button(choices, label, () => {
+        if (simulatorSession !== renderedSession || simulatorSession.nodeId !== renderedNodeId) return;
+        simulatorModel.selectChoice(simulatorSession, action);
+        renderSimulator(
+          simulatorSession.status === "complete" ? "sim-results-title" : "sim-feedback-title",
+          t("Decision recorded. Feedback and warning signs are shown.", "선택을 기록했습니다. 피드백과 주의 신호를 확인하세요.")
+        );
+      }, "simulator-choice choice-" + action);
+      control.setAttribute("aria-describedby", "sim-score-rule");
+    });
+  } else if (current.type === "interlude") {
+    const renderedSession = simulatorSession;
+    const renderedNodeId = simulatorSession.nodeId;
+    const continueButton = button(host, t("Continue conversation", "대화 계속하기"), () => {
+      if (simulatorSession !== renderedSession || simulatorSession.nodeId !== renderedNodeId) return;
+      simulatorModel.advance(simulatorSession);
+      renderSimulator("sim-prompt", t("Next message ready.", "다음 메시지가 준비되었습니다."));
+    }, "primary simulator-continue");
+    continueButton.setAttribute("aria-describedby", "sim-feedback-title");
+  } else {
+    renderSimulatorResults(host, scenario);
+  }
+
+  $("sim-announcement").textContent = announcement || (simulatorSession.status === "complete"
+    ? t("Performance report ready.", "성과 보고서가 준비되었습니다.")
+    : t("Scenario in progress.", "상황을 진행 중입니다."));
+  if (focusId && $(focusId)) $(focusId).focus();
+}
+
+function renderSimulatorResults(host, scenario) {
+  const report = el("section", host, undefined, "simulator-report");
+  const title = el("h3", report, t("Your performance report", "성과 보고서"), "report-title");
+  title.id = "sim-results-title";
+  title.tabIndex = -1;
+  const metadata = simulatorModel.getScenarioMetadata(scenario.id);
+  const scoreRange = metadata.scoreBounds;
+  const total = formatSimulatorScore(simulatorSession.score);
+  el("p", report, local([
+    "Final score: " + total + " · possible range: " +
+      formatSimulatorScore(scoreRange.min) + " to " + formatSimulatorScore(scoreRange.max),
+    "최종 점수: " + total + " · 가능한 범위: " +
+      formatSimulatorScore(scoreRange.min) + "~" + formatSimulatorScore(scoreRange.max)
+  ]), "report-score");
+  const scoreSpan = scoreRange.max - scoreRange.min;
+  const scorePosition = scoreSpan === 0 ? 1 : (simulatorSession.score - scoreRange.min) / scoreSpan;
+  const summary = scorePosition >= 0.875
+    ? t("You made protective choices and checked the request through safer routes.", "안전한 선택을 하고 더 신뢰할 수 있는 경로로 요청을 확인했습니다.")
+    : scorePosition >= 0.625
+      ? t("You paused before sharing information. Keep verifying unexpected requests independently.", "정보를 공유하기 전에 멈췄습니다. 예상하지 못한 요청은 계속 별도로 확인하세요.")
+      : t("Review the warning signs and practice a safer route before acting on an unexpected message.", "주의 신호를 다시 살펴보고 예상하지 못한 메시지에 대응하기 전에 안전한 경로를 연습해 보세요.");
+  el("p", report, summary);
+
+  const achieved = new Set(simulatorSession.decisions.map(decision => decision.actionId));
+  const achievements = [];
+  if (!achieved.has("trust")) achievements.push({en:"Kept information private",ko:"정보를 안전하게 지킴"});
+  if (achieved.has("investigate")) achievements.push({en:"Verified independently",ko:"별도로 확인함"});
+  if (achieved.has("report")) achievements.push({en:"Reported safely",ko:"안전하게 신고함"});
+  if (achievements.length) {
+    el("h4", report, t("Achievements", "달성한 배지"));
+    const list = el("ul", report, undefined, "achievement-list");
+    achievements.forEach(item => el("li", list, local(item)));
+  }
+  el("p", report, t(
+    "Remember: pause, verify independently, and report safely. This exercise used only fictional data.",
+    "기억하세요. 잠시 멈추고, 별도로 확인하고, 안전하게 신고하세요. 이 연습에는 허구의 정보만 사용했습니다."
+  ), "report-takeaway");
+  button(report, t("Replay this scenario", "이 상황 다시 하기"), () => {
+    simulatorSession = simulatorModel.createSession(scenario.id);
+    renderSimulator("sim-conversation-title");
+  }, "primary");
+  button(report, t("Choose another scenario", "다른 상황 선택"), () => {
+    simulatorSession = null;
+    renderSimulator("simulator-title");
+  }, "secondary simulator-back");
 }
 
 function showEmpty() {
