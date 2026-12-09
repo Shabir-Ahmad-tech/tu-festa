@@ -304,3 +304,60 @@ class Pipeline(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Fallback(unittest.TestCase):
+    """Gemini -> Groq -> OpenRouter: a failing free tier hands the request to the next provider."""
+    ENV = {"CYBERGUARD_LLM": "gemini", "GEMINI_API_KEY": "g", "GROQ_API_KEY": "q", "OPENROUTER_API_KEY": "o",
+           "CYBERGUARD_LLM_FALLBACK": "1"}
+
+    def setUp(self):
+        for p in (patch.dict(os.environ, self.ENV), patch.object(llm._bucket, "take", return_value=True),
+                  patch.object(llm, "_cool_until", 0), patch.dict(llm._cooldowns, clear=True)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    @staticmethod
+    def http(code):
+        from urllib.error import HTTPError
+        return HTTPError("https://x", code, "err", {}, None)
+
+    def test_order_is_primary_then_backups(self):
+        self.assertEqual(llm.providers(), ["gemini", "groq", "openrouter"])
+        with patch.dict(os.environ, {"CYBERGUARD_LLM": "groq"}):
+            self.assertEqual(llm.providers(), ["groq", "gemini", "openrouter"])
+        with patch.dict(os.environ, {"CYBERGUARD_LLM_FALLBACK": "0"}):
+            self.assertEqual(llm.providers(), ["gemini"])
+
+    def test_rate_limited_gemini_falls_through_to_groq(self):
+        urls = []
+
+        def post(url, headers, body, timeout):
+            urls.append(url)
+            if "googleapis" in url:
+                raise self.http(429)
+            return {"choices": [{"message": {"content": "from groq"}}]}
+        with patch.object(llm, "_post", side_effect=post):
+            self.assertEqual(llm.call("s", "u", json_mode=False), "from groq")
+            self.assertEqual(llm.used_provider(), "groq")
+            # Gemini is now resting, so the next request goes straight to Groq.
+            llm.call("s", "u", json_mode=False)
+        self.assertEqual(sum("googleapis" in u for u in urls), 1)
+
+    def test_junk_output_tries_the_next_provider(self):
+        def post(url, headers, body, timeout):
+            if "googleapis" in url:
+                return {"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}
+            if "groq" in url:
+                raise self.http(503)
+            return {"choices": [{"message": {"content": reply("low")}}]}
+        with patch.object(llm, "_post", side_effect=post):
+            out = llm.analyze("message", "Meet at noon", "en", [], [])
+        self.assertEqual(out["level"], "low")
+        self.assertEqual(llm.used_provider(), "openrouter")
+
+    def test_all_failing_reports_the_primary_reason(self):
+        with patch.object(llm, "_post", side_effect=self.http(429)):
+            with self.assertRaises(llm.LLMUnavailable) as caught:
+                llm.call("s", "u")
+        self.assertEqual(str(caught.exception), "provider_rate_limit")

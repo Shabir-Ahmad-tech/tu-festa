@@ -27,6 +27,7 @@ SCAM_TYPES = ["phishing", "delivery_scam", "bank_impersonation", "prize_or_lotte
               "romance_or_impersonation", "tech_support", "malware_download", "crypto_scam", "other_scam", "none_found"]
 OPENROUTER_DEFAULT = "google/gemma-4-26b-a4b-it:free"
 OPENROUTER_BACKUP = "google/gemma-4-31b-it:free"
+USER_AGENT = "cyberguard-booth/1.0"
 
 
 def load_env():
@@ -42,26 +43,40 @@ def load_env():
 load_env()
 
 
+ORDER = ("gemini", "groq", "openrouter")
+KEYS = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+
+
 def provider():
+    """The primary provider: CYBERGUARD_LLM if its key is set, otherwise the first one with a key."""
     choice = os.environ.get("CYBERGUARD_LLM", "").strip().lower()
     if choice == "none":
         return None
-    if choice in ("gemini", "") and os.environ.get("GEMINI_API_KEY"):
-        return "gemini"
-    if choice in ("groq", "") and os.environ.get("GROQ_API_KEY"):
-        return "groq"
-    if choice in ("openrouter", "") and os.environ.get("OPENROUTER_API_KEY"):
-        return "openrouter"
+    if choice in KEYS and os.environ.get(KEYS[choice]):
+        return choice
+    if choice in ("", *KEYS):
+        return next((p for p in ORDER if os.environ.get(KEYS[p])), None)
     return None
+
+
+def providers():
+    """Primary first, then every other provider with a key, as automatic backups.
+
+    A free tier that hits its limit (429), times out or returns junk hands the request to the next
+    one. Set CYBERGUARD_LLM_FALLBACK=0 to use the primary only."""
+    first = provider()
+    if not first:
+        return []
+    if os.environ.get("CYBERGUARD_LLM_FALLBACK", "1").strip() == "0":
+        return [first]
+    return [first] + [p for p in ORDER if p != first and os.environ.get(KEYS[p])]
 
 
 def enabled():
     return provider() is not None
 
 
-def configured_model():
-    """Return the selected model name without exposing provider credentials."""
-    prov = provider()
+def model_for(prov):
     if prov == "gemini":
         return os.environ.get("CYBERGUARD_GEMINI_MODEL", os.environ.get("CYBERGUARD_MODEL", "gemini-2.5-flash"))
     if prov == "groq":
@@ -70,6 +85,19 @@ def configured_model():
         model = os.environ.get("CYBERGUARD_OPENROUTER_MODEL", OPENROUTER_DEFAULT).strip()
         return model if model.endswith(":free") or model == "openrouter/free" else OPENROUTER_DEFAULT
     return None
+
+
+def configured_model():
+    """Return the primary model name without exposing provider credentials."""
+    return model_for(provider())
+
+
+_local = threading.local()
+
+
+def used_provider():
+    """The provider that produced the last successful answer on this thread."""
+    return getattr(_local, "provider", None) or provider()
 
 
 # ---------------------------------------------------------------- limits and cache
@@ -92,6 +120,7 @@ class _Bucket:
 _bucket = _Bucket(int(os.environ.get("CYBERGUARD_LLM_RPM", "10")))
 _cache, _cache_lock = OrderedDict(), threading.Lock()
 _cool_until = 0.0
+_cooldowns = {}
 
 
 class LLMUnavailable(Exception):
@@ -109,25 +138,17 @@ def redact(text):
 
 # ---------------------------------------------------------------- provider calls
 def _post(url, headers, body, timeout):
-    req = Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", **headers})
+    # A named User-Agent: Groq's Cloudflare front rejects Python's default one with 403 (error 1010).
+    req = Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": USER_AGENT, **headers})
     with urlopen(req, timeout=timeout) as r:
         return json.loads(r.read(500_000).decode("utf-8", "replace"))
 
 
-def call(system, user, json_mode=True, max_tokens=1200, timeout=45):
-    """Return the model's text. Raises LLMUnavailable on ANY problem; callers fall back."""
-    global _cool_until
-    prov = provider()
-    if not prov:
-        raise LLMUnavailable("not_configured")
-    if time.monotonic() < _cool_until:
-        raise LLMUnavailable("cooling_down")
-    if not _bucket.take():
-        raise LLMUnavailable("local_rate_limit")
+def _call_one(prov, system, user, json_mode, max_tokens, timeout):
+    """One request to one provider. Raises LLMUnavailable with a reason code on any problem."""
     try:
         if prov == "gemini":
-            model = os.environ.get("CYBERGUARD_GEMINI_MODEL", os.environ.get("CYBERGUARD_MODEL", "gemini-2.5-flash"))
-            data = _post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+            data = _post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model_for(prov),
                          {"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
                          {"systemInstruction": {"parts": [{"text": system}]},
                           "contents": [{"role": "user", "parts": [{"text": user}]}],
@@ -135,7 +156,7 @@ def call(system, user, json_mode=True, max_tokens=1200, timeout=45):
                                                **({"responseMimeType": "application/json"} if json_mode else {})}}, timeout)
             return data["candidates"][0]["content"]["parts"][0]["text"]
         if prov == "groq":
-            model = os.environ.get("CYBERGUARD_GROQ_MODEL", os.environ.get("CYBERGUARD_MODEL", "qwen/qwen3.8-27b"))
+            model = model_for(prov)
             temperature = 1.0 if model == "qwen/qwen3.8-27b" else 0.1
             data = _post("https://api.groq.com/openai/v1/chat/completions", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]},
                          {"model": model, "temperature": temperature, "max_tokens": max_tokens,
@@ -143,16 +164,17 @@ def call(system, user, json_mode=True, max_tokens=1200, timeout=45):
                           **({"response_format": {"type": "json_object"}} if json_mode else {})}, timeout)
             return data["choices"][0]["message"]["content"]
         if prov == "openrouter":
-            model = configured_model()
+            model = model_for(prov)
             routing = {"models": [model, OPENROUTER_BACKUP]} if model == OPENROUTER_DEFAULT else {"model": model}
             data = _post("https://openrouter.ai/api/v1/chat/completions", {"Authorization": "Bearer " + os.environ["OPENROUTER_API_KEY"]},
                          {**routing, "temperature": 0.1, "max_tokens": max_tokens, "stream": False,
                           "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                           **({"response_format": {"type": "json_object"}, "provider": {"require_parameters": True}} if json_mode else {})}, timeout)
             return data["choices"][0]["message"]["content"]
+        raise LLMUnavailable("not_configured")
     except HTTPError as exc:
         if exc.code in (429, 503):
-            _cool_until = time.monotonic() + 60  # provider told us to slow down; stop hammering it
+            _cooldowns[prov] = time.monotonic() + 60  # this provider told us to slow down; rest it, use the next one
         if exc.code == 429:
             raise LLMUnavailable("provider_rate_limit")
         if exc.code == 503:
@@ -180,6 +202,41 @@ def call(system, user, json_mode=True, max_tokens=1200, timeout=45):
         raise LLMUnavailable("network_unavailable")
     except (KeyError, IndexError, ValueError, TypeError):
         raise LLMUnavailable("provider_response_invalid")
+
+
+def call(system, user, json_mode=True, max_tokens=1200, timeout=45, accept=None):
+    """Return the first usable answer from the provider chain.
+
+    Each provider is tried in order until one answers and, if given, accept(text) is true.
+    The whole chain shares one time budget so a slow primary cannot push the visitor past the
+    page's own timeout. Raises LLMUnavailable (with the primary's reason) if every provider fails."""
+    _local.provider = None
+    chain = providers()
+    if not chain:
+        raise LLMUnavailable("not_configured")
+    if time.monotonic() < _cool_until:
+        raise LLMUnavailable("cooling_down")
+    if not _bucket.take():
+        raise LLMUnavailable("local_rate_limit")
+    deadline = time.monotonic() + timeout
+    per_try = timeout if len(chain) == 1 else max(12, timeout // 2)
+    first_error = None
+    for index, prov in enumerate(chain):
+        remaining = deadline - time.monotonic()
+        if index and remaining < 4:  # not enough time left for a backup to answer
+            break
+        if time.monotonic() < _cooldowns.get(prov, 0):
+            first_error = first_error or LLMUnavailable("cooling_down")
+            continue
+        try:
+            text = _call_one(prov, system, user, json_mode, max_tokens, min(per_try, remaining))
+            if accept is not None and not accept(text):
+                raise LLMUnavailable("bad_output")
+            _local.provider = prov
+            return text
+        except LLMUnavailable as exc:
+            first_error = first_error or exc
+    raise first_error or LLMUnavailable("provider_timeout")
 
 
 # ---------------------------------------------------------------- prompts
@@ -266,6 +323,14 @@ def _valid(obj):
             "reasons": reasons, "actions": actions}
 
 
+def _parse(raw):
+    m = re.search(r"\{.*\}", raw if isinstance(raw, str) else "", re.S)
+    try:
+        return _valid(json.loads(m.group(0))) if m else None
+    except ValueError:
+        return None
+
+
 def analyze(kind, text, lang, evidence, local_findings):
     """Ask the model to interpret a message/URL plus evidence. Returns validated dict or raises LLMUnavailable."""
     user = ("KIND: %s\nLOCAL SIGNALS FROM TEXT RULES: %s\n\nSCANNER EVIDENCE:\n%s\n\n<untrusted_message>\n%s\n</untrusted_message>"
@@ -275,12 +340,8 @@ def analyze(kind, text, lang, evidence, local_findings):
         if key in _cache and time.monotonic() - _cache[key][0] < 600:
             return _cache[key][1]
     system = SYSTEM_CHECK.replace("{language}", "Korean" if lang == "ko" else "English")
-    raw = call(system, user)
-    m = re.search(r"\{.*\}", raw if isinstance(raw, str) else "", re.S)
-    try:
-        result = _valid(json.loads(m.group(0))) if m else None
-    except ValueError:
-        result = None
+    raw = call(system, user, accept=lambda text: _parse(text) is not None)
+    result = _parse(raw)
     if result is None:
         raise LLMUnavailable("bad_output")
     with _cache_lock:
@@ -299,7 +360,8 @@ def chat(text, lang, history=None, context=None):
         if isinstance(turn, dict) and turn.get("role") in ("user", "assistant") and isinstance(turn.get("text"), str):
             parts.append("%s: %s" % ("USER" if turn["role"] == "user" else "ASSISTANT", _clip(redact(turn["text"]), 800)))
     parts.append("USER: " + _clip(redact(text), 1500))
-    out = call(system, "\n".join(parts), json_mode=False, max_tokens=450)
+    out = call(system, "\n".join(parts), json_mode=False, max_tokens=450,
+               accept=lambda text: isinstance(text, str) and bool(text.strip()))
     if not isinstance(out, str) or not out.strip():
         raise LLMUnavailable("empty")
     return _clip(out.strip(), 1500)

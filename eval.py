@@ -15,6 +15,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--ai", action="store_true")
 ap.add_argument("--live", action="store_true")
 ap.add_argument("--lang", default="en")
+ap.add_argument("--set", default="eval_set.tsv", help="file in data/, e.g. tricky_set.tsv")
 args = ap.parse_args()
 if not args.live:
     os.environ["CYBERGUARD_FETCH"] = "0"
@@ -24,7 +25,7 @@ if not args.ai:
 import engine, llm  # noqa: E402
 
 rows = []
-for line in open(os.path.join(os.path.dirname(__file__), "eval_set.tsv"), encoding="utf-8"):
+for line in open(os.path.join(os.path.dirname(__file__), "data", args.set), encoding="utf-8"):
     if line.strip() and not line.startswith("#"):
         label, kind, cat, text = line.rstrip("\n").split("\t", 3)
         rows.append((int(label), kind, cat, text))

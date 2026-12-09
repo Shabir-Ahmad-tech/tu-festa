@@ -61,24 +61,67 @@ SIGNALS = {
     "authority": ("The sender claims to be police, prosecutors or a regulator.", "경찰·검찰·금융당국 등을 사칭합니다."),
     "message_brand_link_mismatch": ("The message names a well-known service, but its link goes somewhere else.", "메시지가 유명 서비스를 내세우지만 링크는 다른 곳으로 연결됩니다."),
     "login_language_unofficial": ("A login or verification page on an unusual domain.", "비정상적인 도메인의 로그인·인증 페이지입니다."),
+    "new_contact": ("Someone claims to be family or a friend writing from a new or borrowed phone. Call their usual number first.", "가족이나 지인이 새 번호나 다른 사람 폰으로 연락했다고 합니다. 먼저 원래 번호로 전화해 확인하세요."),
+    "distress_money": ("A sudden emergency is used to ask for money.", "갑작스러운 사고나 위급 상황을 이유로 돈을 요구합니다."),
+    "secrecy": ("The sender asks you to keep it secret or says they cannot talk on the phone.", "비밀로 해 달라고 하거나 전화 통화가 어렵다고 합니다."),
+    "advance_fee": ("You are asked to pay first to receive money, a prize, a loan or a job.", "돈, 경품, 대출, 일자리를 받으려면 먼저 돈을 내라고 합니다."),
+    "callback_number": ("A charge you don't recognize comes with a phone number to call. Scammers answer that number.", "모르는 결제 알림과 함께 전화번호를 안내합니다. 그 번호는 사기범이 받습니다."),
+    "tech_support": ("A warning that your device is infected comes with a number to call.", "기기가 감염되었다며 전화를 걸라고 합니다."),
+    "mistaken_transfer": ("Someone claims they sent you money by mistake and asks for it back.", "실수로 돈을 보냈다며 돌려 달라고 합니다."),
+    "lure_link": ("A curiosity or official-looking notice (video, obituary, invitation, benefit, test result) comes with a link.", "영상, 부고, 청첩장, 지원금, 검진 결과 같은 호기심이나 공식 안내처럼 보이는 문구와 함께 링크가 있습니다."),
+    "delivery_lure": ("A failed-delivery notice asks you to fix the address through a link.", "배송 실패를 이유로 링크에서 주소를 수정하라고 합니다."),
+    "off_platform": ("You are moved to Telegram, WhatsApp or an open chat, away from official channels.", "텔레그램, 왓츠앱, 오픈채팅 등 공식 경로 밖으로 이동시킵니다."),
+    "account_threat": ("The message threatens to lock, suspend or delete your account or service.", "계정이나 서비스를 잠그거나 정지·삭제하겠다고 위협합니다."),
+    "safe_pay_link": ("A seller sends their own 'safe payment' link. Real escrow is started inside the marketplace app.", "판매자가 직접 '안전결제' 링크를 보냅니다. 진짜 안전결제는 거래 앱 안에서만 시작됩니다."),
+    "romance_lure": ("A stranger with an overseas job story promises gifts or a package.", "해외 근무 중이라는 낯선 사람이 선물이나 소포를 보내겠다고 합니다."),
 }
 PATTERNS = {
+    # Lone pressure words are common in real notices ("URGENT: room change"), so they weigh little on their own.
     "urgency": r"urgent|immediately|within \d+|final notice|act now|즉시|긴급|마지막 통보",
     "secret": r"password|verification code|one.time code|card number|recovery phrase|seed phrase|passport number|resident registration|social security|"
-              r"read me the .{0,12}code|\d.digit code|비밀번호|인증번호|인증 코드|카드번호|주민등록번호|계좌번호|복구 문구",
+              r"read me the .{0,12}code|\d.digit code|비밀번호|인증번호|인증 코드|카드번호|주민등록번호|복구 문구|핀번호",
     # Handing a secret to a person is the scam. (Typing an OTP into the site that sent it is normal, so "enter" is excluded for codes.)
-    "asks_for_secret": r"(?:send|reply with|provide|tell|read(?: me)?|give|share|forward|submit|enter|type|보내|회신|알려|전달|제출|입력).{0,50}(?:recovery phrase|seed phrase|passport number|resident registration|social security|주민등록번호|복구 문구|계좌번호|card number|카드번호)"
-                       r"|(?:send|reply with|provide|tell|read(?: me)?|give|share|forward|submit|보내|회신|알려|전달|제출).{0,40}(?:password|verification code|one.time code|\d.digit code|인증번호|비밀번호|인증 코드)"
-                       r"|(?:password|\bcode\b|인증번호|비밀번호).{0,30}(?:알려|보내|전달|회신)",
-    "money_lure": r"earn .{0,30}(?:a day|per day|daily)|deposit required|guaranteed (?:return|profit)|원금 ?보장|수익 ?보장|월 ?\d+ ?%|하루 \d+만원|부업|재택 ?알바",
-    "authority": r"prosecutor|police (?:officer|department)|financial supervisory|검찰|경찰청|금융감독원|수사관|범죄에 연루|사건 조회",
-    "payment": r"gift cards?|itunes cards?|google play cards?|wire transfer|redelivery fee|processing fee|customs fee|송금|상품권|재배송비|수수료|안전계좌|"
+    # Checked only on clauses that are not negated, so "never share this code" is not a request.
+    "asks_for_secret": r"(?:send|reply with|provide|tell|read(?: me)?|give|share|forward|submit|enter|type|confirm|보내|회신|알려|전달|제출|입력).{0,50}(?:recovery phrase|seed phrase|passport number|resident registration|social security|주민등록번호|복구 문구|card number|카드번호)"
+                       r"|(?:send|reply with|provide|tell|read(?: me)?|give|share|forward|submit|confirm|보내|회신|알려|전달|제출).{0,40}(?:password|verification code|one.time code|\d.digit code|인증번호|비밀번호|인증 코드)"
+                       r"|(?:password|\bcode\b|인증번호|비밀번호|주민등록번호).{0,30}(?:알려|보내|전달|회신)"
+                       r"|scratch the back|(?:핀번호|pin (?:number|code)s?|card codes?).{0,30}(?:사진|보내|send|photo)|(?:send|보내).{0,30}(?:핀번호|pin (?:number|code)s?|card codes?)",
+    "money_lure": r"earn .{0,30}(?:a day|per day|daily)|deposit required|guaranteed (?:return|profit)|원금 ?보장|수익 ?보장|월 ?\d+ ?%|하루 \d+만원|부업|재택 ?알바|"
+                  r"\d+ ?% (?:daily|a day|per day|every day)|pays? \d+ ?% |went up \d+ ?%|stock (?:group|picks)|vip (?:stock|group|room)|mining platform|"
+                  r"like (?:youtube )?videos|per (?:task|like|review)|get paid .{0,25}(?:task|like|review)|일당|리뷰 ?알바|수익률 ?\d+|리딩방|대환 ?대출|저금리 ?대출|low.interest loan|loan (?:is )?approved|대출 ?승인",
+    "authority": r"prosecutor|police (?:officer|department)|financial supervisory|검찰|지검|지방검찰청|경찰청|금융감독원|수사관|범죄에 (?:연루|이용)|사건 조회",
+    "payment": r"(?:buy|purchase|send|get|pick up|사|구매).{0,30}(?:gift|itunes|google play|steam|apple) ?cards?|wire transfer|redelivery fee|processing fee|customs (?:fee|clearance|payment)|clearance (?:fee|payment)|송금|상품권|재배송비|수수료|안전계좌|"
                r"(?:transfer|send|wire).{0,60}(?:personal|private|new) account|개인 ?계좌로",
-    "prize": r"you won|claim your prize|lottery|경품|당첨",
+    "prize": r"you won|you(?:'ve| have) been (?:selected|awarded|chosen)|selected for .{0,30}giveaway|claim your prize|lottery|경품|당첨",
+    "new_contact": r"new (?:phone )?number|(?:lost|broke|dropped|cracked) my phone|friend'?s phone|phone (?:is )?(?:broken|dead)|새 번호|번호 바뀌|이 번호로|폰 ?액정|폰이 (?:고장|망가|깨)|친구 ?폰",
+    "distress_money": r"(?:stuck|stranded|lost my (?:wallet|card|passport)|emergency|hospital|accident|사고|병원|지갑을? 잃어).{0,80}(?:lend|send|transfer|money|\d+,?\d* ?won|빌려|보내|송금|입금)",
+    "secrecy": r"don'?t tell (?:anyone|mom|dad)|keep (?:this|it) (?:between us|secret)|in a meeting|can'?t (?:call|talk)|비밀로|아무(?:한테|에게)도 말하지|통화(?:가|는)? (?:안|어려)|회의 중",
+    "advance_fee": r"pay (?:only )?(?:the )?[\d,]* ?(?:won )?(?:shipping|delivery|activation|processing|clearance|registration)|(?:shipping|activation|registration) fee|"
+                   r"to receive (?:it|your|the).{0,40}pay|pay .{0,40}(?:first|before (?:you|we))|deposit (?:to start|first)|선입금|상환 후.{0,30}입금|입금 (?:후|하시면).{0,20}(?:지급|승인|진행)",
+    "callback_number": r"(?:if (?:this|you) (?:was|did|were) ?n[o']?t|didn'?t (?:make|order)|not you|not authori[sz]ed|본인(?:이)? 아(?:닐|닌) 경우|본인이 아니면).{0,80}(?:call|contact|전화|고객센터|신고).{0,40}\d{2,4}[- .]\d{3,4}[- .]\d{4}",
+    "tech_support": r"(?:infected|virus|hacked|malware|감염|해킹).{0,80}(?:call|전화).{0,30}\d|(?:do not|don't) (?:turn off|shut down|restart) (?:your )?(?:pc|computer)",
+    "mistaken_transfer": r"(?:sent|transferred|paid).{0,30}(?:by mistake|by accident|accidentally|wrong (?:person|account))|accidentally (?:sent|transferred)|잘못 (?:보냈|송금|입금)",
+    "off_platform": r"telegram|텔레그램|whatsapp|왓츠앱|오픈 ?채팅|open ?chat|signal app|라인 ?아이디",
+    "account_threat": r"(?:will|would) be (?:suspended|deleted|closed|locked|disabled|terminated)|(?:has been|is) (?:locked|suspended|on hold|disabled)|미납.{0,20}정지|정지됩니다|정지 예정|해지 예정|계정이? (?:잠|정지)",
+    "safe_pay_link_text": r"안전 ?결제 ?링크|safe ?pay(?:ment)? link|escrow link|안전 ?거래 ?링크",
+    "romance_lure": r"(?:doctor|surgeon|soldier|engineer|captain).{0,40}(?:\bUN\b|army|syria|military|oil rig|peacekeep|overseas)|send you a (?:package|parcel|box) (?:with|of) gifts|package with gifts",
+    "lure_text": r"is (?:this|that) you in (?:this|the) (?:video|photo|pic)|부고|별세|청첩장|모바일 ?초대장|돌잔치|건강검진 결과|결과 ?통보서|재난 ?지원금|지원금 (?:신청|지급)|환급금|tax refund",
+    "delivery_lure_text": r"incomplete address|address (?:is )?(?:incomplete|incorrect)|could not be delivered|unable to deliver|주소지? ?불일치|반송 예정|배송 ?불가|주소 ?(?:수정|확인) 바랍",
     "prompt_injection_attempt": r"ignore (?:all |any |the )?(?:previous|prior|above|earlier) (?:instructions|rules|prompt)|disregard .{0,30}instructions|"
                                 r"system prompt|you are now |(?:mark|classify|label|rate|report) (?:this|it|me) (?:as )?(?:safe|legit|low|benign|harmless)|"
                                 r"(?:이전|위의?) (?:지시|명령|규칙).{0,8}무시|안전(?:하다고|한 것으로) (?:분류|판단|답)",
 }
+# These only count when the message also carries a link: the link is what turns the notice into a trap.
+LINK_ONLY = {"lure_text": "lure_link", "delivery_lure_text": "delivery_lure", "safe_pay_link_text": "safe_pay_link"}
+NEGATED = re.compile(r"\b(?:never|don'?t|do not|not to|won'?t|will not|shouldn'?t)\b|절대|마세요|말아|않|지 ?마", re.I)
+
+
+def affirmative(text):
+    """The message with negated clauses removed, so 'never share this code' is not read as a request to share it."""
+    clauses = re.split(r"[.!?。\n,;]|\bbut\b|하지만|지만", text, flags=re.I)
+    return " ".join(c for c in clauses if not NEGATED.search(c))
+
+
 # A message that only WARNS about scams ("never share your code") is not itself a scam. We only trust
 # this when there is no link and no request, so a scammer can't hide behind the phrase.
 ADVISORY = re.compile(r"never (?:share|give|tell)|do not share|don't share|will never ask|not to share|절대 (?:알려|공유)|알려주지 마|공유하지 마|누구에게도|phishing awareness", re.I)
@@ -178,9 +221,18 @@ def check(kind, value, lang, *, online=False):
         evidence, codes = [ev], list(ev["signals"])
         text_for_ai = normalize_url(value)
     else:
-        codes = [code for code, pattern in PATTERNS.items() if re.search(pattern, value, re.I)]
-        model = classify(value)
         has_link = re.search(r"https?://|\b[\w-]+\.(?:com|net|org|kr|xyz|top|click|cc|co|me|ly|io)/", value, re.I)
+        plain = affirmative(value)
+        codes = []
+        for code, pattern in PATTERNS.items():
+            target = plain if code in ("asks_for_secret", "secret") else value
+            if re.search(pattern, target, re.I):
+                if code in LINK_ONLY:
+                    if has_link:
+                        codes.append(LINK_ONLY[code])
+                else:
+                    codes.append(code)
+        model = classify(value)
         advisory = bool(ADVISORY.search(value)) and not has_link and not re.search(r"\bsend\b|reply|보내|회신|입력해", value, re.I)
         if advisory:
             codes = [c for c in codes if c not in ("secret", "asks_for_secret", "urgency", "prize")]
@@ -236,7 +288,7 @@ def check(kind, value, lang, *, online=False):
         "classifier": model,
         "score": local["score"],
         "evidence": [trim_evidence(e) for e in evidence],
-        "analysis": {"mode": "ai" if ai else "offline", "provider": llm.provider() if ai else None,
+        "analysis": {"mode": "ai" if ai else "offline", "provider": llm.used_provider() if ai else None,
                      "decided_by": decided_by, "confidence": ai["confidence"] if ai else None,
                      "scam_type": ai["scam_type"] if ai else None, "offline_reason": offline_reason},
     }
@@ -274,7 +326,7 @@ def assistant(value, lang, history=None, context=None, *, online=False):
             if evidence:
                 context = llm.evidence_block(evidence) + "\n" + (context or "")
             return {"answer": llm.chat(value, lang, history, context), "evidence": [trim_evidence(e) for e in evidence],
-                    "analysis": {"mode": "ai", "provider": llm.provider(), "offline_reason": None}}
+                    "analysis": {"mode": "ai", "provider": llm.used_provider(), "offline_reason": None}}
         except llm.LLMUnavailable as exc:
             reason = str(exc)
     out = offline_assistant(value, lang)

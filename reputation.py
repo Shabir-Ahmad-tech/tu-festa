@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 from urllib.request import urlopen
 
-FEED = Path(__file__).with_name("phishing-feed.json")
+FEED = Path(__file__).resolve().parent / "data" / "phishing-feed.json"
 SOURCE = "https://polkadot.js.org/phishing/all.json"
 
 

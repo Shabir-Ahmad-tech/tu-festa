@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const simulator = require("./simulator.js");
+const simulator = require("../static/simulator.js");
 
 function copyScenarios() {
   return JSON.parse(JSON.stringify(simulator.scenarios));

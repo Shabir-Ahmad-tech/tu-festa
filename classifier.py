@@ -19,7 +19,7 @@ def features(message):
 def train():
     counts = [Counter(), Counter()]
     sizes = [0, 0]
-    for row in Path(__file__).with_name("training.tsv").read_text(encoding="utf-8").splitlines():
+    for row in (Path(__file__).resolve().parent / "data" / "training.tsv").read_text(encoding="utf-8").splitlines():
         label, message = row.split("\t", 1)
         group = int(label)
         counts[group].update(features(message))

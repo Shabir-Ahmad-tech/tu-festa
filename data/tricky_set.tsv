@@ -1,0 +1,71 @@
+# label	kind	category	text. Hard cases: keyword-free scams and keyword-heavy legit messages.
+1	message	family	Hi Mom, I dropped my phone in the toilet. This is my new number. Can you text me back here? I need a favour.
+1	message	lure	Hey, is this you in this video? lol http://bit.ly/3xVd9q
+1	message	account	Your Apple ID has been locked for security reasons. Verify your identity at https://appleid-support-check.com/verify
+1	message	prize	Congratulations! Your number was selected for a Samsung Galaxy S26 giveaway. Pay only the 3,900 won shipping to receive it.
+1	message	job	Hi, I'm Jenny from HR at Coupang. We'd like to offer you a remote job: like YouTube videos and get paid 50,000 won per task. Add me on Telegram.
+1	message	account	Your Netflix subscription is on hold. We couldn't process your last payment. Update your billing details: https://netflix-billing-update.net
+1	message	bank	This is your bank's fraud department. We detected a suspicious transfer. To cancel it, please confirm the 6-digit code we just sent you.
+1	message	family	I'm stuck abroad and lost my wallet. Can you lend me 300,000 won? I'll pay you back tomorrow, please don't tell anyone.
+1	message	romance	Hey dear, I'm a doctor working with the UN in Syria. I want to send you a package with gifts but customs need a small clearance payment.
+1	message	delivery	Your package could not be delivered due to an incomplete address. Update it here: https://cj-logistics-kr.top/track
+1	message	investment	Join our VIP stock group. Our analysts picked 3 stocks that went up 400% last month. Limited seats, deposit to start.
+1	message	techsupport	Microsoft Support: your computer is infected. Call 1-800-555-0199 immediately and do not turn off your PC.
+1	message	account	Your Instagram account will be deleted in 24 hours for copyright violation. File an appeal: https://instagram-help-center.com/appeal
+1	message	refund	I accidentally sent you 200,000 won by mistake. Could you please send it back to this account?
+1	message	callback	Amazon: Your order of iPhone 16 Pro (1,890,000 won) has been placed. If you did not make this purchase, call our support at 02-555-0100.
+1	message	toll	You have an unpaid highway toll of 4,800 won. Pay now to avoid a penalty: https://hipass-toll-pay.xyz
+1	message	account	We noticed a login to your Kakao account from Russia. If this wasn't you, sign in here to secure it: http://kakao-secure-login.com
+1	message	crypto	Our crypto mining platform pays 2% daily. Invite friends and earn more. Withdraw anytime after a small activation fee.
+1	message	advancefee	Hello, this is the scholarship office. You've been awarded 2,000,000 won. To receive it, please pay the 50,000 won processing first.
+1	message	giftcard	Can you buy 5 Google Play cards for a client? I'm in a meeting and can't call. Scratch the back and send me photos. - Prof. Lee
+1	message	family	엄마 나 폰 액정 깨져서 수리 맡겼어. 이 번호로 문자 줘. 급하게 부탁할 게 있어.
+1	message	lure	[부고] 故 김OO님께서 별세하셨기에 삼가 알려드립니다. 장례식장 안내: http://bit.ly/3bugo
+1	message	gov	[국민건강보험] 건강검진 결과 통보서가 발송되었습니다. 확인하기 https://nhis-check.cc/r
+1	message	loan	저금리 대환대출 승인되셨습니다. 기존 대출 상환 후 진행 가능하니 상담원 안내에 따라 입금 부탁드립니다.
+1	message	callback	[해외결제] 978,000원 승인완료. 본인 아닐 경우 고객센터 02-1234-5678 으로 신고 바랍니다.
+1	message	delivery	안녕하세요 고객님, 택배 주소지 불일치로 반송 예정입니다. 주소 수정 바랍니다 http://cjdaebak.xyz
+1	message	gov	정부 긴급재난지원금 신청 대상자입니다. 아래 링크에서 신청하세요 https://gov-support24.top
+1	message	lure	결혼합니다! 모바일 청첩장 보내드려요 http://wedding-card.me/inv
+1	message	giftcard	아빠 나 친구 폰으로 연락해. 문화상품권 좀 사서 핀번호 사진 찍어서 보내줄 수 있어?
+1	message	authority	서울중앙지검 수사관입니다. 고객님 명의 통장이 범죄에 이용되어 연락드렸습니다.
+1	message	account	[Web발신] 고객님의 계정이 해외에서 로그인되었습니다. 본인이 아닐 경우 즉시 확인 http://naver-security.co
+1	message	investment	주식 리딩방 무료 체험! 지난달 수익률 300%. 카톡 오픈채팅으로 오세요.
+1	message	job	쿠팡 상품 리뷰 알바 모집합니다. 하루 1시간, 일당 15만원. 텔레그램으로 연락주세요.
+1	message	market	중고거래 안전결제 링크 보내드릴게요. 이 사이트에서 결제하시면 됩니다 https://joonggo-safepay.com
+1	message	bill	고객님 휴대폰 요금이 미납되어 내일 정지됩니다. 납부 확인 https://kt-pay.click
+0	message	otp	Your verification code is 482193. It expires in 5 minutes. Don't share this code with anyone.
+0	message	school	Reminder: tuition payment deadline is March 2. Pay through the university portal.
+0	message	school	URGENT: today's 2pm lecture is moved to room 305 because of a projector issue.
+0	message	account	Your password for the student portal will expire in 7 days. Change it in the portal settings.
+0	message	club	Congratulations! You've been accepted to the Den of Builders club. First meeting is Monday at 6pm.
+0	message	friend	Hey, can you send me the slides from today's class? I missed the second half.
+0	message	friend	I sent you 15,000 won for the pizza last night. Thanks for paying!
+0	message	delivery	Your Coupang order has been delivered to the front door. Photo available in the app.
+0	message	club	Hi team, please transfer your 20,000 won MT fee to the club account by Friday. Details are in the group chat notice.
+0	message	school	Don't forget your passport for the exchange program orientation tomorrow.
+0	message	account	New sign-in to your Google Account on a Windows device. If this was you, you don't need to do anything.
+0	message	club	Lucky draw winners from the festival raffle will be announced at the main stage at 5pm.
+0	message	family	Mom, I'll be home late tonight. Studying at the library until 10.
+0	message	receipt	Your Netflix payment for December was successful. Enjoy watching!
+0	message	otp	Please enter the code shown on your TV screen to sign in to YouTube.
+0	message	bank	Bank notice: scheduled maintenance on Sunday 2-4am. Online banking will be unavailable.
+0	message	club	The prize for the hackathon winner is a 500,000 won gift card, sponsored by the city.
+0	message	friend	Can you share your notes for chapter 3? I'll send you mine for chapter 4.
+0	message	club	Our club's bank account number has changed to the one on the new member handbook. Please use it for dues from now on.
+0	message	school	Final notice: library books overdue. Return them at the front desk to avoid a 1,000 won late fee.
+0	message	delivery	[CJ대한통운] 고객님의 상품이 배송완료되었습니다. 문 앞에 두었습니다.
+0	message	otp	인증번호 [839201]를 입력해주세요. 타인에게 절대 알려주지 마세요.
+0	message	family	엄마 오늘 저녁에 늦어. 도서관에서 공부하고 갈게.
+0	message	club	이번 주 MT 회비 2만원 동아리 통장으로 입금 부탁드려요. 계좌는 공지방 참고!
+0	message	receipt	[신한카드] 홍길동님 12/09 GS25 4,500원 일시불 승인. 누적 120,300원
+0	message	club	축제 경품 추첨 당첨자는 오후 5시 메인무대에서 발표합니다.
+0	message	school	긴급: 오늘 3시 수업은 휴강입니다. 보강 일정은 추후 공지합니다.
+0	message	account	비밀번호 변경이 완료되었습니다. 본인이 아닌 경우 공식 앱에서 고객센터로 문의하세요.
+0	message	friend	어제 치킨값 보냈어! 확인해 줘.
+0	message	school	장학금 신청 기간은 3월 15일까지입니다. 학교 포털에서 신청하세요.
+0	message	school	교수님, 과제 제출이 늦어져 죄송합니다. 내일까지 LMS로 제출하겠습니다.
+0	message	club	안녕하세요, 동아리 신입 환영회는 금요일 저녁 7시 학생회관입니다.
+0	message	receipt	이번 달 휴대폰 요금 52,000원이 정상 납부되었습니다.
+0	message	friend	계좌번호 알려줘, 지난번 밥값 보낼게.
+0	message	school	수강신청 기간이 내일 마감됩니다. 학교 포털에서 확인하세요.

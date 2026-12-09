@@ -9,7 +9,7 @@ from socketserver import ThreadingMixIn
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit
 
-from api_common import ROOT, ASSETS, HEADERS, LIMIT, ROUTES, allowed, evaluate, status
+from api_common import ROOT, ASSETS, HEADERS, LIMIT, STT_LIMIT, ROUTES, allowed, evaluate, evaluate_stt, evaluate_tts, status
 from api_schema import document
 
 
@@ -37,7 +37,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         for k, v in HEADERS.items():
             self.send_header(k, v)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        content_type = mime if (";" in mime or mime.startswith("audio/")) else mime + "; charset=utf-8"
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -55,7 +56,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, {"error": "Unknown path"})
 
     def do_POST(self):
-        if self.path not in ["/api/v1/" + r for r in ROUTES]:
+        if self.path not in ("/api/v1/tts", "/api/v1/stt") and self.path not in ["/api/v1/" + r for r in ROUTES]:
             return self.reply(404, {"error": "Unknown route"})
         if self.headers.get_content_type() != "application/json":
             return self.reply(415, {"error": "Send application/json"})
@@ -63,11 +64,17 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers["Content-Length"])
         except (ValueError, TypeError):
             return self.reply(411, {"error": "Content-Length required"})
-        if not 0 <= length <= LIMIT:
+        if not 0 <= length <= (STT_LIMIT if self.path == "/api/v1/stt" else LIMIT):
             return self.reply(413, {"error": "Request too large"})
         if not allowed(self.client_address[0]):
             return self.reply(429, {"error": "Please try again in a minute"})
-        self.reply(*evaluate(self.path[len("/api/v1/"):], self.rfile.read(length)))
+        raw = self.rfile.read(length)
+        if self.path == "/api/v1/stt":
+            return self.reply(*evaluate_stt(raw))
+        if self.path == "/api/v1/tts":
+            code, body, mime = evaluate_tts(raw)
+            return self.reply(code, body, mime)
+        self.reply(*evaluate(self.path[len("/api/v1/"):], raw))
 
 
 if __name__ == "__main__":

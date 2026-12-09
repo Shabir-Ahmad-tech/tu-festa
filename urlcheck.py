@@ -457,8 +457,12 @@ WEIGHTS = {
     "redirect_leaves_domain": 12, "meta_refresh_offsite": 20, "hidden_iframe": 15, "obfuscated_script": 12,
     "risky_tld": 10, "odd_host_shape": 10, "nonstandard_port": 20, "tls_invalid": 30,
     "login_language_unofficial": 20, "learned_pattern": 15,
-    "money_lure": 25, "authority": 30, "asks_for_secret": 45, "message_brand_link_mismatch": 45,
-    "urgency": 12, "secret": 25, "payment": 25, "prize": 15,
+    "money_lure": 25, "authority": 40, "asks_for_secret": 45, "message_brand_link_mismatch": 45,
+    # Single words that real notices use too stay below the caution line (12) on their own.
+    "urgency": 10, "secret": 10, "payment": 25, "prize": 15,
+    "new_contact": 35, "distress_money": 30, "secrecy": 15, "advance_fee": 35, "callback_number": 40,
+    "tech_support": 40, "mistaken_transfer": 40, "lure_link": 35, "delivery_lure": 30, "off_platform": 15,
+    "account_threat": 25, "safe_pay_link": 40, "romance_lure": 25,
 }
 HARD = 40  # a single signal at or above this weight counts as hard evidence
 
