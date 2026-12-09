@@ -399,9 +399,10 @@ html[data-theme="light"] .preview-msg{background:#f1f5ee}
 .field-shell::before{
   content:"";position:absolute;inset:-1.5px;border-radius:calc(var(--r-md) + 1.5px);pointer-events:none;opacity:0;
   background:linear-gradient(120deg,var(--lime),rgba(var(--accent-rgb),.1),var(--lime));background-size:200% 200%;
-  transition:opacity .3s;animation:gradient-move 3s linear infinite;z-index:0;
+  transition:opacity .3s;z-index:0;
 }
-.field-shell:focus-within::before{opacity:1}
+/* Animate the glow only while it is visible: an invisible infinite animation still repaints every frame. */
+.field-shell:focus-within::before{opacity:1;animation:gradient-move 3s linear infinite}
 textarea,input[type="text"]{
   position:relative;z-index:1;display:block;width:100%;
   padding:16px 17px;border:1px solid var(--line);border-radius:var(--r-md);
@@ -900,6 +901,21 @@ html[lang="ko"] .club-title{text-transform:none}
   .club-band{margin-top:30px}
   .club-card{padding:18px}
   .site-foot{justify-content:center;text-align:center}
+}
+/* Phones and touch tablets: same look, far less GPU work.
+   Live blur (filter / backdrop-filter), blend modes and endless background animations are the main cost of
+   scrolling on mobile. The glows stay as soft static gradients and glass surfaces become near-solid. */
+@media(max-width:660px),(pointer:coarse){
+  .orb{filter:none;animation:none;will-change:auto;opacity:.85}
+  .fx-grid{animation:none}
+  .fx-noise{display:none}
+  .header-pill::after{animation:none;background-position:50% 0}
+  .header-pill{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,var(--surface-solid) 95%,transparent)}
+  html[data-theme="light"] .header-pill{background:rgba(255,255,255,.96)}
+  #nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:color-mix(in srgb,var(--surface-solid) 97%,transparent)!important}
+  html[data-theme="light"] #nav{background:rgba(255,255,255,.97)!important}
+  .hero-eyebrow,.hero-pill,.club-card,.studio-frame{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .studio-frame::before{animation:none}
 }
 @media(max-width:430px){
   .brand-text{display:none}

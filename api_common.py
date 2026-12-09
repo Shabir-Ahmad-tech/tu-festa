@@ -1,5 +1,9 @@
+import gzip
+import hashlib
 import json
+import mimetypes
 import os
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -27,12 +31,66 @@ ASSETS = {
 ROUTES = ("checks/url", "checks/message", "assistant")
 LIMIT = 20000
 STT_LIMIT = 2_100_000  # base64 audio for the microphone button
+NO_STORE = "no-store"  # API answers: never cached
 HEADERS = {
-    "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'",
 }
+_assets = {}
+_REF = re.compile(rb'((?:src|href)=")/([\w.-]+)(")')
+
+
+def _asset(name):
+    """Load a static file once (reloaded when it changes on disk), with a content hash and a gzip copy."""
+    rel = ASSETS[name]
+    file = ROOT / rel
+    stamp = file.stat().st_mtime_ns
+    hit = _assets.get(name)
+    if hit and hit["stamp"] == stamp:
+        return hit
+    body = file.read_bytes()
+    mime = mimetypes.guess_type(rel)[0] or "application/octet-stream"
+    if rel.endswith(".js"):
+        mime = "text/javascript"
+    textual = mime.startswith("text/") or mime in ("application/json", "image/svg+xml")
+    hit = {"stamp": stamp, "body": body, "version": hashlib.sha256(body).hexdigest()[:10],
+           "mime": mime + ("; charset=utf-8" if textual else ""),
+           "gzip": gzip.compress(body, 6, mtime=0) if textual and len(body) > 1024 else None}
+    _assets[name] = hit
+    return hit
+
+
+def _versioned_html(body):
+    # /app.js -> /app.js?v=<hash>: the page always names the current files, so they can be cached for a year.
+    def tag(match):
+        dep = match.group(2).decode()
+        if dep not in ASSETS or ASSETS[dep].endswith(".html"):
+            return match.group(0)
+        return match.group(1) + ("/%s?v=%s" % (dep, _asset(dep)["version"])).encode() + match.group(3)
+    return _REF.sub(tag, body)
+
+
+def asset_response(name, query="", accept_encoding=""):
+    """Static file for the frontend -> (body, headers), or None for an unknown path."""
+    if name not in ASSETS:
+        return None
+    hit = _asset(name)
+    if ASSETS[name].endswith(".html"):
+        body = _versioned_html(hit["body"])
+        packed = gzip.compress(body, 6, mtime=0) if "gzip" in accept_encoding else None
+        cache = "public, max-age=0, must-revalidate"  # the page itself is always checked, so updates show at once
+    else:
+        body, packed = hit["body"], hit["gzip"] if "gzip" in accept_encoding else None
+        fresh = ("v=" + hit["version"]) in query
+        cache = "public, max-age=31536000, immutable" if fresh else "public, max-age=300"
+    headers = {"Content-Type": hit["mime"], "Cache-Control": cache, "Vary": "Accept-Encoding"}
+    if packed is not None:
+        body = packed
+        headers["Content-Encoding"] = "gzip"
+    return body, headers
+
+
 clients = OrderedDict()
 lock = threading.Lock()
 

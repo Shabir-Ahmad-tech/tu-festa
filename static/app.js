@@ -1204,6 +1204,7 @@ $("theme-toggle").addEventListener("click", event => {
 });
 // Cursor-following spotlight on cards and panels.
 document.addEventListener("pointermove", event => {
+  if (event.pointerType !== "mouse") return;  // touch drags would only cause needless restyles while scrolling
   const card = event.target instanceof Element ? event.target.closest(".spot") : null;
   if (!card) return;
   const box = card.getBoundingClientRect();

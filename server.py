@@ -2,14 +2,13 @@
 import argparse
 import errno
 import json
-import mimetypes
 import socket
 import webbrowser
 from socketserver import ThreadingMixIn
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit
 
-from api_common import ROOT, ASSETS, HEADERS, LIMIT, STT_LIMIT, ROUTES, allowed, evaluate, evaluate_stt, evaluate_tts, status
+from api_common import NO_STORE, HEADERS, asset_response, LIMIT, STT_LIMIT, ROUTES, allowed, evaluate, evaluate_stt, evaluate_tts, status
 from api_schema import document
 
 
@@ -27,7 +26,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, code, body, mime="application/json"):
+    def reply(self, code, body, mime="application/json", extra=None):
         if mime == "application/json" and not isinstance(body, (bytes, bytearray)):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
         elif isinstance(body, (bytes, bytearray)):
@@ -37,22 +36,27 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         for k, v in HEADERS.items():
             self.send_header(k, v)
-        content_type = mime if (";" in mime or mime.startswith("audio/")) else mime + "; charset=utf-8"
-        self.send_header("Content-Type", content_type)
+        if extra:
+            for k, v in extra.items():
+                self.send_header(k, v)
+        else:
+            content_type = mime if (";" in mime or mime.startswith("audio/")) else mime + "; charset=utf-8"
+            self.send_header("Content-Type", content_type)
+            self.send_header("Cache-Control", NO_STORE)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
-        path = urlsplit(self.path).path
+        parts = urlsplit(self.path)
+        path = parts.path
         if path == "/openapi.json":
             return self.reply(200, document(ROUTES))
         if path == "/api/v1/health":
             return self.reply(200, status())
-        asset = ASSETS.get(path[1:])
-        if asset:
-            body = (ROOT / asset).read_bytes()
-            return self.reply(200, body, mimetypes.guess_type(asset)[0] or "application/octet-stream")
+        found = asset_response(path[1:], parts.query, self.headers.get("Accept-Encoding", ""))
+        if found:
+            return self.reply(200, found[0], extra=found[1])
         self.reply(404, {"error": "Unknown path"})
 
     def do_POST(self):

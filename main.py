@@ -3,9 +3,9 @@ import os
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 
-from api_common import ASSETS, HEADERS, LIMIT, ROOT, ROUTES, STT_LIMIT, allowed, evaluate, evaluate_stt, evaluate_tts, status
+from api_common import HEADERS, LIMIT, NO_STORE, ROUTES, asset_response, STT_LIMIT, allowed, evaluate, evaluate_stt, evaluate_tts, status
 from api_schema import BODY, responses
 
 def client_ip(request):
@@ -25,6 +25,7 @@ app = FastAPI(title="CYBERGUARD", version="1.0", docs_url=None, redoc_url=None)
 async def secure_response(request, call_next):
     response = await call_next(request)
     response.headers.update(HEADERS)
+    response.headers.setdefault("Cache-Control", NO_STORE)
     return response
 
 
@@ -89,7 +90,8 @@ async def stt_endpoint(request: Request):
 
 
 @app.get("/{asset:path}", include_in_schema=False)
-def frontend(asset: str):
-    if asset in ASSETS:
-        return FileResponse(ROOT / ASSETS[asset])
-    return JSONResponse({"error": "Unknown path"}, status_code=404)
+def frontend(asset: str, request: Request):
+    found = asset_response(asset, request.url.query, request.headers.get("accept-encoding", ""))
+    if found is None:
+        return JSONResponse({"error": "Unknown path"}, status_code=404)
+    return Response(found[0], headers=found[1])
