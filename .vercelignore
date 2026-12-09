@@ -1,8 +1,11 @@
+# server.py is the laptop booth server. Hidden here so Vercel uses the FastAPI app in main.py.
+server.py
 .env
 .venv
 __pycache__
 .pytest_cache
 tests
 tools
+api
 Dockerfile
 *.cmd
